@@ -74,7 +74,11 @@ class SupabaseCourtRepository implements CourtRepository {
     final description = json['deskripsi'] as String? ?? '';
     final isActive = json['is_active'] as bool? ?? true;
 
-    final imageUrl = _getCategoryImageUrl(category);
+    final storedImageUrl = (json['foto'] as String?)?.trim();
+
+    final imageUrl = storedImageUrl != null && storedImageUrl.isNotEmpty
+        ? storedImageUrl
+        : _getCategoryImageUrl(category);
 
     return Court(
       id: id,
@@ -283,14 +287,16 @@ class SupabaseCourtRepository implements CourtRepository {
   }
 
   @override
-  Future<void> addCourt(Court court) async {
+  Future<String> addCourt(Court court) async {
     final venueId = AppConfig.authRepository.currentUser?.venue?.id;
     if (venueId == null) {
       throw const CourtServerException('Venue data is missing');
     }
 
     try {
-      final response = await Supabase.instance.client.from('courts').insert({
+      final response = await Supabase.instance.client
+          .from('courts')
+          .insert({
         'venue_id': venueId,
         'nama': court.name.trim(),
         'kategori': court.category,
@@ -299,22 +305,85 @@ class SupabaseCourtRepository implements CourtRepository {
         'deskripsi': court.description,
         'is_active': court.isActive,
         'foto': null,
-      }).select();
+      })
+          .select('id')
+          .single();
 
-      final list = response as List<dynamic>;
-      if (list.length != 1) {
-        throw const CourtServerException('Gagal menambahkan lapangan');
-      }
+      return response['id'] as String;
     } on PostgrestException catch (e) {
       _handlePostgrestException(e, 'addCourt');
+      rethrow;
     } catch (e) {
       _log('SUPABASE Exception in addCourt: $e');
+
       if (isNetworkError(e)) {
         throw const CourtNetworkException();
       }
+
       if (e is CourtServerException || e is CourtDuplicateNameException) {
         rethrow;
       }
+
+      throw CourtServerException(e.toString());
+    }
+  }
+
+  @override
+  Future<String> uploadCourtPhoto({
+    required String courtId,
+    required Uint8List bytes,
+    required String fileExtension,
+  }) async {
+    final extension = fileExtension.toLowerCase();
+
+    if (extension != 'jpg' &&
+        extension != 'jpeg' &&
+        extension != 'png') {
+      throw const CourtServerException('Format foto tidak didukung');
+    }
+
+    try {
+      final client = Supabase.instance.client;
+
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final filePath = '$courtId/$timestamp.$extension';
+
+      final contentType = extension == 'png'
+          ? 'image/png'
+          : 'image/jpeg';
+
+      await client.storage.from('court-photos').uploadBinary(
+        filePath,
+        bytes,
+        fileOptions: FileOptions(
+          contentType: contentType,
+        ),
+      );
+
+      final imageUrl = client.storage
+          .from('court-photos')
+          .getPublicUrl(filePath);
+
+      await client
+          .from('courts')
+          .update({'foto': imageUrl})
+          .eq('id', courtId);
+
+      return imageUrl;
+    } on PostgrestException catch (e) {
+      _log('SUPABASE PostgrestException in uploadCourtPhoto: ${e.message}');
+      throw CourtServerException(e.message);
+    } catch (e) {
+      _log('SUPABASE Exception in uploadCourtPhoto: $e');
+
+      if (isNetworkError(e)) {
+        throw const CourtNetworkException();
+      }
+
+      if (e is CourtServerException) {
+        rethrow;
+      }
+
       throw CourtServerException(e.toString());
     }
   }

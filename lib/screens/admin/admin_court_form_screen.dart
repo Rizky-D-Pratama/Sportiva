@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../config/app_config.dart';
@@ -47,6 +49,8 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
   late List<String> _facilities;
   late bool _isActive;
   String? _imageUrl;
+  Uint8List? _selectedPhotoBytes;
+  String? _selectedPhotoExtension;
 
   // Initial values for change tracking
   late final String _initialName;
@@ -115,7 +119,9 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
 
   bool get _hasChanges {
     if (!_isEditMode) {
-      return _nameController.text.trim().isNotEmpty ||
+      return _selectedPhotoBytes != null ||
+          _nameController.text.trim() != _initialName.trim() ||
+        _nameController.text.trim().isNotEmpty ||
           _selectedCategory != null ||
           _priceController.text.trim().isNotEmpty ||
           _descriptionController.text.trim().isNotEmpty ||
@@ -126,7 +132,10 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
     final priceInt = PriceFormatHelper.parsePrice(_priceController.text) ?? 0;
     final initialPriceInt = PriceFormatHelper.parsePrice(_initialPrice) ?? 0;
 
-    return _nameController.text.trim() != _initialName.trim() ||
+
+    return _selectedPhotoBytes != null ||
+        _nameController.text.trim() != _initialName.trim() ||
+      _nameController.text.trim() != _initialName.trim() ||
         _selectedCategory != _initialCategory ||
         priceInt != initialPriceInt ||
         _descriptionController.text.trim() != _initialDescription.trim() ||
@@ -218,6 +227,8 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
         : AppImages.soccer;
 
     try {
+      String savedCourtId;
+
       if (_isEditMode) {
         final updatedCourt = widget.court!.copyWith(
           name: nameTrimmed,
@@ -228,12 +239,16 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
           isActive: _isActive,
           imageUrl: effectiveImageUrl,
         );
+
         await _repository.updateCourt(updatedCourt);
+        savedCourtId = widget.court!.id;
       } else {
         final adminVenue = AppConfig.authRepository.currentUser?.venue;
+
         if (adminVenue == null) {
           throw const CourtServerException('Venue data is missing');
         }
+
         final newCourt = Court(
           id: 'court_${DateTime.now().millisecondsSinceEpoch}',
           name: nameTrimmed,
@@ -248,12 +263,33 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
           isActive: _isActive,
           dayStatus: CourtDayStatus.none,
         );
-        await _repository.addCourt(newCourt);
+
+        savedCourtId = await _repository.addCourt(newCourt);
+      }
+
+      // Upload foto setelah data lapangan berhasil disimpan.
+      bool photoUploadFailed = false;
+
+      if (_selectedPhotoBytes != null &&
+          _selectedPhotoExtension != null) {
+        try {
+          await _repository.uploadCourtPhoto(
+            courtId: savedCourtId,
+            bytes: _selectedPhotoBytes!,
+            fileExtension: _selectedPhotoExtension!,
+          );
+        } catch (e, stackTrace) {
+          debugPrint('UPLOAD FOTO GAGAL: $e');
+          debugPrint('STACK TRACE: $stackTrace');
+          photoUploadFailed = true;
+        }
       }
 
       if (!mounted) return;
 
-      final snackMessage = _isEditMode
+      final snackMessage = photoUploadFailed
+          ? 'Data lapangan tersimpan, tetapi foto gagal diunggah. Silakan edit kembali.'
+          : _isEditMode
           ? 'Perubahan disimpan.'
           : 'Lapangan berhasil ditambahkan.';
 
@@ -264,7 +300,9 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
           elevation: 0,
           content: AppInfoNotice(
             message: snackMessage,
-            iconPath: AppIcons.circleCheck,
+            iconPath: photoUploadFailed
+                ? AppIcons.circleAlert
+                : AppIcons.circleCheck,
           ),
           duration: const Duration(seconds: 3),
         ),
@@ -311,8 +349,7 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
           duration: Duration(seconds: 3),
         ),
       );
-    }
-  }
+    }  }
 
   void _openFacilityBottomSheet() {
     FacilityBottomSheet.show(
@@ -327,8 +364,75 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
     );
   }
 
+  Future<void> _pickCourtPhoto() async {
+    try {
+      final picker = ImagePicker();
+
+      final image = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+
+      if (image == null) return;
+
+      final extension = image.name.split('.').last.toLowerCase();
+
+      if (!['jpg', 'jpeg', 'png'].contains(extension)) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Format foto harus JPG atau PNG.'),
+          ),
+        );
+        return;
+      }
+
+      final bytes = await image.readAsBytes();
+
+      if (bytes.length > 5 * 1024 * 1024) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ukuran foto maksimal 5 MB.'),
+          ),
+        );
+        return;
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _selectedPhotoBytes = bytes;
+        _selectedPhotoExtension = extension;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal mengambil foto. Silakan coba lagi.'),
+        ),
+      );
+    }
+  }
+
   void _openPhotoBottomSheet() {
-    CourtPhotoBottomSheet.show(context: context);
+    CourtPhotoBottomSheet.show(
+      context: context,
+      options: [
+        PhotoSheetOption(
+          iconPath: AppIcons.imagePlus,
+          label: 'Ganti Foto',
+          onTap: () {
+            Navigator.of(context).pop();
+            _pickCourtPhoto();
+          },
+        ),
+      ],
+    );
   }
 
   @override
@@ -582,7 +686,8 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
                         const SizedBox(height: AppTheme.paddingSmall),
 
                         // Image Preview or Upload Box
-                        if (_imageUrl != null && _imageUrl!.isNotEmpty) ...[
+                        if (_selectedPhotoBytes != null ||
+                            (_imageUrl != null && _imageUrl!.isNotEmpty)) ...[
                           // Photo preview
                           ClipRRect(
                             borderRadius: BorderRadius.circular(
@@ -591,7 +696,14 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
                             child: SizedBox(
                               width: double.infinity,
                               height: 160.0,
-                              child: AppImage(
+                              child: _selectedPhotoBytes != null
+                                  ? Image.memory(
+                                _selectedPhotoBytes!,
+                                width: double.infinity,
+                                height: 160.0,
+                                fit: BoxFit.cover,
+                              )
+                                  : AppImage(
                                 imagePath: _imageUrl!,
                                 fit: BoxFit.cover,
                               ),
@@ -633,9 +745,7 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
                         ] else ...[
                           // Upload box state (no photo)
                           InkWell(
-                            onTap: () {
-                              // Unggah belum berfungsi
-                            },
+                            onTap: _pickCourtPhoto,
                             borderRadius: BorderRadius.circular(
                               AppTheme.borderRadiusMedium,
                             ),

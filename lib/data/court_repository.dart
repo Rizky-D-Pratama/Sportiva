@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../config/app_config.dart';
 import '../constants/app_constants.dart';
 import '../models/booking.dart';
@@ -52,7 +53,13 @@ abstract class CourtRepository {
   Future<List<Court>> getCourtsByCategory(String category);
   Future<List<Court>> searchCourts(String query);
   Future<List<Court>> getAdminCourts();
-  Future<void> addCourt(Court court);
+  Future<String> addCourt(Court court);
+
+  Future<String> uploadCourtPhoto({
+    required String courtId,
+    required Uint8List bytes,
+    required String fileExtension,
+  });
   Future<void> updateCourt(Court court);
   Future<void> deleteCourt(String courtId);
   Future<String> getUserName();
@@ -170,7 +177,16 @@ class FakeCourtRepository implements CourtRepository {
         .where((c) => c.isActive && c.category.toLowerCase() == category.toLowerCase())
         .toList();
   }
-
+  @override
+  Future<String> uploadCourtPhoto({
+    required String courtId,
+    required Uint8List bytes,
+    required String fileExtension,
+  }) async {
+    throw const CourtServerException(
+      'Upload foto tidak tersedia pada FakeCourtRepository',
+    );
+  }
   @override
   Future<List<Court>> searchCourts(String query) async {
     await Future.delayed(const Duration(milliseconds: 50));
@@ -192,11 +208,12 @@ class FakeCourtRepository implements CourtRepository {
   }
 
   @override
-  Future<void> addCourt(Court court) async {
+  Future<String> addCourt(Court court) async {
     await Future.delayed(const Duration(milliseconds: 50));
-    // TODO: Di server ini disimpan di database dan foto di storage.
     _adminCourts.add(court);
+    return court.id;
   }
+
 
   @override
   Future<void> updateCourt(Court court) async {
