@@ -75,4 +75,34 @@ class Validators {
     }
     return null;
   }
+
+  static String? validateVenueName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Nama venue wajib diisi.';
+    }
+    return null;
+  }
+
+  static String? validateVenueAddress(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Alamat venue wajib diisi.';
+    }
+    return null;
+  }
+
+  static String cleanVenuePhone(String value) {
+    return value.replaceAll(RegExp(r'[\s-]'), '');
+  }
+
+  static String? validateVenueContactNumber(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Nomor kontak venue wajib diisi.';
+    }
+    final cleaned = cleanVenuePhone(value);
+    final phoneRegex = RegExp(r'^(\+62|0)[0-9]{7,13}$');
+    if (!phoneRegex.hasMatch(cleaned)) {
+      return 'Nomor kontak tidak valid.';
+    }
+    return null;
+  }
 }
