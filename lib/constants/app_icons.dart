@@ -54,4 +54,5 @@ class AppIcons {
   static const String chart = 'assets/icons/chart.svg';
   static const String notFoundGlass = 'assets/icons/not_found_glass.svg';
   static const String filterX = 'assets/icons/filter_x.svg';
+  static const String copy = 'assets/icons/copy.svg';
 }
