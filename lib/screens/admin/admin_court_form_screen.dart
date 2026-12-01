@@ -3,10 +3,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../config/app_config.dart';
+import '../../constants/app_constants.dart';
 import '../../constants/app_icons.dart';
 import '../../constants/app_images.dart';
 import '../../data/court_repository.dart';
 import '../../models/court.dart';
+import '../../models/photo_crop.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/price_format_helper.dart';
 import '../../utils/price_input_formatter.dart';
@@ -21,6 +23,22 @@ import '../../widgets/app_sticky_bottom_bar.dart';
 import '../../widgets/availability_card.dart';
 import '../../widgets/court_photo_bottom_sheet.dart';
 import '../../widgets/facility_bottom_sheet.dart';
+import 'admin_photo_crop_screen.dart';
+
+/// Foto hasil ganti/sesuaikan yang belum disimpan
+class _PendingPhoto {
+  final Uint8List originalBytes;
+  final CroppedPhoto cropped;
+
+  /// Terisi hanya bila foto asli baru dan perlu diunggah
+  final String? newOriginalExtension;
+
+  const _PendingPhoto({
+    required this.originalBytes,
+    required this.cropped,
+    this.newOriginalExtension,
+  });
+}
 
 /// Admin Screen for adding or editing a Court (Tambah Lapangan & Edit Lapangan)
 class AdminCourtFormScreen extends StatefulWidget {
@@ -49,8 +67,9 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
   late List<String> _facilities;
   late bool _isActive;
   String? _imageUrl;
-  Uint8List? _selectedPhotoBytes;
-  String? _selectedPhotoExtension;
+  _PendingPhoto? _pendingPhoto;
+  Uint8List? _downloadedOriginal;
+  bool _isPreparingPhoto = false;
 
   // Initial values for change tracking
   late final String _initialName;
@@ -119,7 +138,7 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
 
   bool get _hasChanges {
     if (!_isEditMode) {
-      return _selectedPhotoBytes != null ||
+      return _pendingPhoto != null ||
           _nameController.text.trim() != _initialName.trim() ||
         _nameController.text.trim().isNotEmpty ||
           _selectedCategory != null ||
@@ -133,7 +152,7 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
     final initialPriceInt = PriceFormatHelper.parsePrice(_initialPrice) ?? 0;
 
 
-    return _selectedPhotoBytes != null ||
+    return _pendingPhoto != null ||
         _nameController.text.trim() != _initialName.trim() ||
       _nameController.text.trim() != _initialName.trim() ||
         _selectedCategory != _initialCategory ||
@@ -270,13 +289,19 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
       // Upload foto setelah data lapangan berhasil disimpan.
       bool photoUploadFailed = false;
 
-      if (_selectedPhotoBytes != null &&
-          _selectedPhotoExtension != null) {
+      final pending = _pendingPhoto;
+
+      if (pending != null) {
         try {
-          await _repository.uploadCourtPhoto(
+          await _repository.saveCourtPhoto(
             courtId: savedCourtId,
-            bytes: _selectedPhotoBytes!,
-            fileExtension: _selectedPhotoExtension!,
+            croppedBytes: pending.cropped.bytes,
+            crop: pending.cropped.crop,
+            newOriginalBytes: pending.newOriginalExtension != null
+                ? pending.originalBytes
+                : null,
+            newOriginalExtension: pending.newOriginalExtension,
+            existingOriginalPath: widget.court?.photoOriginalPath,
           );
         } catch (e, stackTrace) {
           debugPrint('UPLOAD FOTO GAGAL: $e');
@@ -364,58 +389,134 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
     );
   }
 
+  /// Hanya foto unggahan yang punya foto asli yang bisa disesuaikan ulang
+  bool get _canAdjustPhoto =>
+      _pendingPhoto != null || widget.court?.photoOriginalPath != null;
+
+  void _showPhotoError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        content: AppInfoNotice(
+          message: message,
+          iconPath: AppIcons.circleAlert,
+        ),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  Future<CroppedPhoto?> _openCropScreen(Uint8List bytes, PhotoCrop? crop) {
+    return Navigator.of(context).push<CroppedPhoto>(
+      MaterialPageRoute(
+        builder: (context) => AdminPhotoCropScreen(
+          imageBytes: bytes,
+          initialCrop: crop,
+        ),
+      ),
+    );
+  }
+
+  /// Ganti Foto: pilih dari galeri, lalu paskan
   Future<void> _pickCourtPhoto() async {
+    if (_isPreparingPhoto || _isSubmitting) return;
+    setState(() => _isPreparingPhoto = true);
+
     try {
       final picker = ImagePicker();
 
       final image = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1600,
+        imageQuality: 90,
+        maxWidth: AppConstants.courtPhotoMaxSourceSize,
+        maxHeight: AppConstants.courtPhotoMaxSourceSize,
       );
 
-      if (image == null) return;
+      if (image == null || !mounted) return;
 
       final extension = image.name.split('.').last.toLowerCase();
 
       if (!['jpg', 'jpeg', 'png'].contains(extension)) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Format foto harus JPG atau PNG.'),
-          ),
-        );
+        _showPhotoError('Format foto harus JPG atau PNG.');
         return;
       }
 
       final bytes = await image.readAsBytes();
 
-      if (bytes.length > 5 * 1024 * 1024) {
-        if (!mounted) return;
+      if (!mounted) return;
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ukuran foto maksimal 5 MB.'),
-          ),
-        );
+      if (bytes.length > AppConstants.courtPhotoMaxBytes) {
+        _showPhotoError('Ukuran foto maksimal 5 MB.');
         return;
       }
 
-      if (!mounted) return;
+      final cropped = await _openCropScreen(bytes, null);
+
+      // Batal: foto sebelumnya tetap dipakai.
+      if (cropped == null || !mounted) return;
 
       setState(() {
-        _selectedPhotoBytes = bytes;
-        _selectedPhotoExtension = extension;
+        _pendingPhoto = _PendingPhoto(
+          originalBytes: bytes,
+          cropped: cropped,
+          newOriginalExtension: extension,
+        );
       });
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
+      _showPhotoError('Gagal mengambil foto. Silakan coba lagi.');
+    } finally {
+      if (mounted) setState(() => _isPreparingPhoto = false);
+    }
+  }
+
+  /// Sesuaikan Foto: selalu mulai dari foto asli yang utuh
+  Future<void> _adjustCourtPhoto() async {
+    if (_isPreparingPhoto || _isSubmitting) return;
+    setState(() => _isPreparingPhoto = true);
+
+    try {
+      final pending = _pendingPhoto;
+      final savedCrop = widget.court?.photoCrop;
+
+      final original = pending?.originalBytes ??
+          (_downloadedOriginal ??= await _repository.downloadCourtPhoto(
+            widget.court!.photoOriginalPath!,
+          ));
+
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gagal mengambil foto. Silakan coba lagi.'),
-        ),
+      final cropped = await _openCropScreen(
+        original,
+        pending?.cropped.crop ?? savedCrop,
       );
+
+      if (cropped == null || !mounted) return;
+
+      // Kotak tidak berubah dari yang tersimpan: tidak ada yang perlu disimpan.
+      if (pending == null &&
+          savedCrop != null &&
+          cropped.crop.isCloseTo(savedCrop)) {
+        return;
+      }
+
+      setState(() {
+        _pendingPhoto = _PendingPhoto(
+          originalBytes: original,
+          cropped: cropped,
+          newOriginalExtension: pending?.newOriginalExtension,
+        );
+      });
+    } on CourtNetworkException {
+      if (!mounted) return;
+      _showPhotoError('Koneksi terputus. Periksa jaringan internet Anda.');
+    } catch (_) {
+      if (!mounted) return;
+      _showPhotoError('Gagal membuka foto. Silakan coba lagi.');
+    } finally {
+      if (mounted) setState(() => _isPreparingPhoto = false);
     }
   }
 
@@ -423,6 +524,15 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
     CourtPhotoBottomSheet.show(
       context: context,
       options: [
+        if (_canAdjustPhoto)
+          PhotoSheetOption(
+            iconPath: AppIcons.layoutDashboard,
+            label: 'Sesuaikan Foto',
+            onTap: () {
+              Navigator.of(context).pop();
+              _adjustCourtPhoto();
+            },
+          ),
         PhotoSheetOption(
           iconPath: AppIcons.imagePlus,
           label: 'Ganti Foto',
@@ -686,33 +796,32 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
                         const SizedBox(height: AppTheme.paddingSmall),
 
                         // Image Preview or Upload Box
-                        if (_selectedPhotoBytes != null ||
+                        if (_pendingPhoto != null ||
                             (_imageUrl != null && _imageUrl!.isNotEmpty)) ...[
                           // Photo preview
                           ClipRRect(
                             borderRadius: BorderRadius.circular(
                               AppTheme.borderRadiusMedium,
                             ),
-                            child: SizedBox(
-                              width: double.infinity,
-                              height: 160.0,
-                              child: _selectedPhotoBytes != null
+                            child: AspectRatio(
+                              aspectRatio: AppConstants.courtPhotoAspectRatio,
+                              child: _pendingPhoto != null
                                   ? Image.memory(
-                                _selectedPhotoBytes!,
-                                width: double.infinity,
-                                height: 160.0,
-                                fit: BoxFit.cover,
-                              )
+                                      _pendingPhoto!.cropped.bytes,
+                                      fit: BoxFit.cover,
+                                    )
                                   : AppImage(
-                                imagePath: _imageUrl!,
-                                fit: BoxFit.cover,
-                              ),
+                                      imagePath: _imageUrl!,
+                                      fit: BoxFit.cover,
+                                    ),
                             ),
                           ),
                           const SizedBox(height: 8.0),
                           // Edit Foto outline button
                           OutlinedButton.icon(
-                            onPressed: _openPhotoBottomSheet,
+                            onPressed: _isPreparingPhoto
+                                ? null
+                                : _openPhotoBottomSheet,
                             style: OutlinedButton.styleFrom(
                               foregroundColor: colors.textPrimary,
                               side: BorderSide(
@@ -736,7 +845,7 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
                               ),
                             ),
                             label: Text(
-                              'Edit Foto',
+                              _isPreparingPhoto ? 'Memuat foto...' : 'Edit Foto',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -810,7 +919,9 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
                 child: AppButton(
                   label: buttonLabel,
                   leadingIconPath: AppIcons.check,
-                  onPressed: _isSubmitting ? null : _validateAndSave,
+                  onPressed: _isSubmitting || _isPreparingPhoto
+                      ? null
+                      : _validateAndSave,
                 ),
               ),
             ],

@@ -21,6 +21,18 @@ class AppConstants {
   /// Maximum character length allowed for closure reason
   static const int maxClosureReasonLength = 40;
 
+  /// Rasio (lebar : tinggi) bingkai dan crop foto lapangan
+  static const double courtPhotoAspectRatio = 2.0;
+
+  /// Sisi terpanjang foto asli yang disimpan (px)
+  static const double courtPhotoMaxSourceSize = 2048;
+
+  /// Lebar maksimal hasil crop foto lapangan (px)
+  static const int courtPhotoOutputWidth = 1280;
+
+  /// Ukuran file foto maksimal (5 MB)
+  static const int courtPhotoMaxBytes = 5 * 1024 * 1024;
+
   /// App version
   static const String appVersion = '1.0.0';
 

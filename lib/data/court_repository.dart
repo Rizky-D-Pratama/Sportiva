@@ -3,6 +3,7 @@ import '../config/app_config.dart';
 import '../constants/app_constants.dart';
 import '../models/booking.dart';
 import '../models/court.dart';
+import '../models/photo_crop.dart';
 import '../models/unavailable_time_slot.dart';
 import '../models/venue_closure.dart';
 import 'mock_data.dart';
@@ -55,11 +56,21 @@ abstract class CourtRepository {
   Future<List<Court>> getAdminCourts();
   Future<String> addCourt(Court court);
 
-  Future<String> uploadCourtPhoto({
+
+  /// Mengunggah hasil crop (dan foto asli bila baru), lalu mencatatnya
+  /// pada lapangan. Salah satu dari [newOriginalBytes] atau
+  /// [existingOriginalPath] harus terisi.
+  Future<void> saveCourtPhoto({
     required String courtId,
-    required Uint8List bytes,
-    required String fileExtension,
+    required Uint8List croppedBytes,
+    required PhotoCrop crop,
+    Uint8List? newOriginalBytes,
+    String? newOriginalExtension,
+    String? existingOriginalPath,
   });
+
+  /// Mengunduh foto asli untuk disesuaikan ulang.
+  Future<Uint8List> downloadCourtPhoto(String path);
   Future<void> updateCourt(Court court);
   Future<void> deleteCourt(String courtId);
   Future<String> getUserName();
@@ -178,15 +189,26 @@ class FakeCourtRepository implements CourtRepository {
         .toList();
   }
   @override
-  Future<String> uploadCourtPhoto({
+  Future<void> saveCourtPhoto({
     required String courtId,
-    required Uint8List bytes,
-    required String fileExtension,
+    required Uint8List croppedBytes,
+    required PhotoCrop crop,
+    Uint8List? newOriginalBytes,
+    String? newOriginalExtension,
+    String? existingOriginalPath,
   }) async {
     throw const CourtServerException(
       'Upload foto tidak tersedia pada FakeCourtRepository',
     );
   }
+
+  @override
+  Future<Uint8List> downloadCourtPhoto(String path) async {
+    throw const CourtServerException(
+      'Unduh foto tidak tersedia pada FakeCourtRepository',
+    );
+  }
+
   @override
   Future<List<Court>> searchCourts(String query) async {
     await Future.delayed(const Duration(milliseconds: 50));

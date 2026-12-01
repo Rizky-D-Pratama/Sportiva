@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../constants/app_constants.dart';
 import '../constants/app_icons.dart';
 import '../models/booking.dart';
 import '../theme/app_theme.dart';
@@ -88,9 +89,8 @@ class BookingTicketScreen extends StatelessWidget {
                           // Court Photography Header
                           ClipRRect(
                             borderRadius: BorderRadius.circular(16.0),
-                            child: SizedBox(
-                              width: double.infinity,
-                              height: 135.0,
+                            child: AspectRatio(
+                              aspectRatio: AppConstants.courtPhotoAspectRatio,
                               child: AppImage(
                                 imagePath: courtImage,
                                 fit: BoxFit.cover,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../constants/app_constants.dart';
 import '../constants/app_icons.dart';
 import '../constants/app_images.dart';
 import '../models/court.dart';
@@ -62,9 +63,8 @@ class CourtCard extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(AppTheme.borderRadiusMedium),
                 ),
-                child: SizedBox(
-                  height: 135.0,
-                  width: double.infinity,
+                child: AspectRatio(
+                  aspectRatio: AppConstants.courtPhotoAspectRatio,
                   child: AppImage(
                     imagePath: court.imageUrl,
                     fit: BoxFit.cover,

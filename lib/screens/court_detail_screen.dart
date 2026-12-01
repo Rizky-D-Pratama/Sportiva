@@ -272,9 +272,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                     ClipRRect(
                       borderRadius:
                           BorderRadius.circular(AppTheme.borderRadiusMedium),
-                      child: SizedBox(
-                        height: 170.0,
-                        width: double.infinity,
+                      child: AspectRatio(
+                        aspectRatio: AppConstants.courtPhotoAspectRatio,
                         child: AppImage(
                           imagePath: widget.court.imageUrl,
                           fit: BoxFit.cover,

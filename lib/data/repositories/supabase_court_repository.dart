@@ -4,6 +4,7 @@ import '../../config/app_config.dart';
 import '../../constants/app_constants.dart';
 import '../../constants/app_images.dart';
 import '../../models/court.dart';
+import '../../models/photo_crop.dart';
 import '../../models/unavailable_time_slot.dart';
 import '../../models/venue.dart';
 import '../../models/venue_closure.dart';
@@ -80,6 +81,8 @@ class SupabaseCourtRepository implements CourtRepository {
         ? storedImageUrl
         : _getCategoryImageUrl(category);
 
+    final originalPath = (json['foto_asli'] as String?)?.trim();
+
     return Court(
       id: id,
       name: name,
@@ -89,6 +92,9 @@ class SupabaseCourtRepository implements CourtRepository {
       rating: rating,
       reviewCount: reviewCount,
       imageUrl: imageUrl,
+      photoOriginalPath:
+          originalPath != null && originalPath.isNotEmpty ? originalPath : null,
+      photoCrop: PhotoCrop.fromJson(json['foto_crop']),
       dayStatus: CourtDayStatus.none,
       isActive: isActive,
       facilities: facilities,
@@ -329,52 +335,64 @@ class SupabaseCourtRepository implements CourtRepository {
   }
 
   @override
-  Future<String> uploadCourtPhoto({
+  Future<void> saveCourtPhoto({
     required String courtId,
-    required Uint8List bytes,
-    required String fileExtension,
+    required Uint8List croppedBytes,
+    required PhotoCrop crop,
+    Uint8List? newOriginalBytes,
+    String? newOriginalExtension,
+    String? existingOriginalPath,
   }) async {
-    final extension = fileExtension.toLowerCase();
-
-    if (extension != 'jpg' &&
-        extension != 'jpeg' &&
-        extension != 'png') {
-      throw const CourtServerException('Format foto tidak didukung');
-    }
-
     try {
       final client = Supabase.instance.client;
-
+      final storage = client.storage.from('court-photos');
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final filePath = '$courtId/$timestamp.$extension';
 
-      final contentType = extension == 'png'
-          ? 'image/png'
-          : 'image/jpeg';
+      // Foto asli hanya diunggah saat ganti foto, dan tidak pernah ditimpa.
+      var originalPath = existingOriginalPath;
+      if (newOriginalBytes != null) {
+        final isPng = newOriginalExtension?.toLowerCase() == 'png';
+        originalPath = '$courtId/${timestamp}_asli.${isPng ? 'png' : 'jpg'}';
 
-      await client.storage.from('court-photos').uploadBinary(
-        filePath,
-        bytes,
-        fileOptions: FileOptions(
-          contentType: contentType,
-        ),
+        await storage.uploadBinary(
+          originalPath,
+          newOriginalBytes,
+          fileOptions: FileOptions(
+            contentType: isPng ? 'image/png' : 'image/jpeg',
+          ),
+        );
+      }
+
+      if (originalPath == null) {
+        throw const CourtServerException('Foto asli tidak tersedia');
+      }
+
+      final croppedPath = '$courtId/${timestamp}_crop.jpg';
+
+      await storage.uploadBinary(
+        croppedPath,
+        croppedBytes,
+        fileOptions: const FileOptions(contentType: 'image/jpeg'),
       );
 
-      final imageUrl = client.storage
-          .from('court-photos')
-          .getPublicUrl(filePath);
-
-      await client
+      final updated = await client
           .from('courts')
-          .update({'foto': imageUrl})
-          .eq('id', courtId);
+          .update({
+            'foto': storage.getPublicUrl(croppedPath),
+            'foto_asli': originalPath,
+            'foto_crop': crop.toJson(),
+          })
+          .eq('id', courtId)
+          .select('id');
 
-      return imageUrl;
+      if (updated.length != 1) {
+        throw const CourtServerException('Gagal menyimpan foto lapangan');
+      }
     } on PostgrestException catch (e) {
-      _log('SUPABASE PostgrestException in uploadCourtPhoto: ${e.message}');
+      _log('SUPABASE PostgrestException in saveCourtPhoto: ${e.message}');
       throw CourtServerException(e.message);
     } catch (e) {
-      _log('SUPABASE Exception in uploadCourtPhoto: $e');
+      _log('SUPABASE Exception in saveCourtPhoto: $e');
 
       if (isNetworkError(e)) {
         throw const CourtNetworkException();
@@ -382,6 +400,23 @@ class SupabaseCourtRepository implements CourtRepository {
 
       if (e is CourtServerException) {
         rethrow;
+      }
+
+      throw CourtServerException(e.toString());
+    }
+  }
+
+  @override
+  Future<Uint8List> downloadCourtPhoto(String path) async {
+    try {
+      return await Supabase.instance.client.storage
+          .from('court-photos')
+          .download(path);
+    } catch (e) {
+      _log('SUPABASE Exception in downloadCourtPhoto: $e');
+
+      if (isNetworkError(e)) {
+        throw const CourtNetworkException();
       }
 
       throw CourtServerException(e.toString());

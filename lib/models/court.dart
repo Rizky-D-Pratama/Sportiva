@@ -1,3 +1,4 @@
+import 'photo_crop.dart';
 import 'unavailable_time_slot.dart';
 import 'venue.dart';
 
@@ -18,6 +19,12 @@ class Court {
   final double rating;
   final int reviewCount;
   final String imageUrl;
+
+  /// Path foto asli di Storage. Null bila belum ada foto asli tersimpan.
+  final String? photoOriginalPath;
+
+  /// Posisi crop terakhir pada foto asli.
+  final PhotoCrop? photoCrop;
   final CourtDayStatus dayStatus;
   final bool isActive;
   final List<String> facilities;
@@ -33,6 +40,8 @@ class Court {
     required this.rating,
     required this.reviewCount,
     required this.imageUrl,
+    this.photoOriginalPath,
+    this.photoCrop,
     this.dayStatus = CourtDayStatus.none,
     this.isActive = true,
     this.facilities = const ['Indoor', 'Parkir', 'Toilet', 'Ruang ganti'],
@@ -72,6 +81,8 @@ class Court {
     double? rating,
     int? reviewCount,
     String? imageUrl,
+    String? photoOriginalPath,
+    PhotoCrop? photoCrop,
     CourtDayStatus? dayStatus,
     bool? isActive,
     List<String>? facilities,
@@ -87,6 +98,8 @@ class Court {
       rating: rating ?? this.rating,
       reviewCount: reviewCount ?? this.reviewCount,
       imageUrl: imageUrl ?? this.imageUrl,
+      photoOriginalPath: photoOriginalPath ?? this.photoOriginalPath,
+      photoCrop: photoCrop ?? this.photoCrop,
       dayStatus: dayStatus ?? this.dayStatus,
       isActive: isActive ?? this.isActive,
       facilities: facilities ?? this.facilities,
