@@ -13,6 +13,7 @@ import '../widgets/app_chip.dart';
 import '../widgets/app_header.dart';
 import 'booking_detail_screen.dart';
 import '../widgets/app_empty_state.dart';
+import '../widgets/app_star_rating.dart';
 
 /// Screen for Riwayat Booking (Booking History)
 class BookingHistoryScreen extends StatefulWidget {
@@ -438,10 +439,17 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
                   color: colors.textSecondary,
                 ),
               ),
+              const SizedBox(height: 8.0),
+              Center(
+                child: AppStarRating(
+                  rating: booking.rating!,
+                  iconSize: 30.0,
+                ),
+              ),
               const SizedBox(height: 12.0),
               Center(
                 child: AppButton(
-                  label: 'Edit Rating',
+                  label: 'Ubah Penilaian',
                   variant: AppButtonVariant.secondary,
                   onPressed: () => _openRatingSheet(booking),
                 ),
