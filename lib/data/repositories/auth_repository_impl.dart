@@ -144,4 +144,33 @@ class FakeAuthRepository implements AuthRepository {
 
     return AuthResult.success(updated);
   }
+
+  @override
+  Future<AuthResult<User>> updateVenue({
+    String? name,
+    String? address,
+    String? contactNumber,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 50));
+    if (_currentUser == null || _currentUser!.venue == null) {
+      return const AuthResult.failure(AuthFailureType.serverError);
+    }
+
+    final currentVenue = _currentUser!.venue!;
+    final updatedVenue = currentVenue.copyWith(
+      name: name ?? currentVenue.name,
+      location: address ?? currentVenue.location,
+      contactNumber: contactNumber ?? currentVenue.contactNumber,
+    );
+
+    final updated = _currentUser!.copyWith(venue: updatedVenue);
+    _currentUser = updated;
+
+    final index = _accounts.indexWhere((u) => u.id == updated.id);
+    if (index != -1) {
+      _accounts[index] = updated;
+    }
+
+    return AuthResult.success(updated);
+  }
 }

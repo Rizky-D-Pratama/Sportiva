@@ -40,6 +40,8 @@ class SupabaseBookingRepository implements BookingRepository {
     }
     final foto = json['foto'] as String?;
     final venueName = json['nama_venue'] as String? ?? '';
+    final alamatVenue = json['alamat_venue'] as String?;
+    final kontakVenue = json['kontak_venue'] as String?;
     final tanggalStr = json['tanggal'] as String; // YYYY-MM-DD
     final jamMulai = (json['jam_mulai'] as num).toInt();
     final durasiJam = (json['durasi_jam'] as num).toInt();
@@ -145,6 +147,8 @@ class SupabaseBookingRepository implements BookingRepository {
       userPhone: teleponPemesan,
       userEmail: emailPemesan,
       venueName: venueName,
+      venueAddress: alamatVenue,
+      venuePhone: kontakVenue,
       facilitiesText: fasilitas.isNotEmpty ? fasilitas.join(' • ') : null,
       courtImageUrl: courtImageUrl,
       fullDateText: fullDateText,
@@ -248,6 +252,8 @@ class SupabaseBookingRepository implements BookingRepository {
       json['fasilitas'] = court.facilities;
       json['foto'] = court.imageUrl;
       json['nama_venue'] = court.venue.name;
+      json['alamat_venue'] = court.venue.location;
+      json['kontak_venue'] = court.venue.contactNumber;
       json['status'] = 'belum_bayar';
 
       return _mapJsonToBooking(json);

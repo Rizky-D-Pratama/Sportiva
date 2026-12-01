@@ -75,6 +75,7 @@ class SupabaseAuthRepository implements AuthRepository {
           id: venueData['id'] as String,
           name: venueData['nama'] as String? ?? '',
           location: venueData['alamat'] as String? ?? '',
+          contactNumber: venueData['nomor_kontak'] as String?,
         );
       }
     }
@@ -281,6 +282,60 @@ class SupabaseAuthRepository implements AuthRepository {
       return const AuthResult.failure(AuthFailureType.serverError);
     } catch (e, st) {
       _log('SUPABASE Unknown Exception in updateProfile: $e\n$st');
+      if (_isNetworkError(e)) {
+        return const AuthResult.failure(AuthFailureType.networkError);
+      }
+      return const AuthResult.failure(AuthFailureType.serverError);
+    }
+  }
+
+  @override
+  Future<AuthResult<User>> updateVenue({
+    String? name,
+    String? address,
+    String? contactNumber,
+  }) async {
+    if (_currentUser == null || _currentUser!.venue == null) {
+      return const AuthResult.failure(AuthFailureType.serverError);
+    }
+
+    try {
+      final venueId = _currentUser!.venue!.id;
+      final Map<String, dynamic> updateData = {};
+      if (name != null) updateData['nama'] = name.trim();
+      if (address != null) updateData['alamat'] = address.trim();
+      if (contactNumber != null) updateData['nomor_kontak'] = contactNumber;
+
+      if (updateData.isEmpty) {
+        return AuthResult.success(_currentUser!);
+      }
+
+      final response = await Supabase.instance.client
+          .from('venues')
+          .update(updateData)
+          .eq('id', venueId)
+          .select()
+          .single();
+
+      final updatedVenue = _currentUser!.venue!.copyWith(
+        name: response['nama'] as String? ?? _currentUser!.venue!.name,
+        location: response['alamat'] as String? ?? _currentUser!.venue!.location,
+        contactNumber: response['nomor_kontak'] as String? ?? _currentUser!.venue!.contactNumber,
+      );
+
+      _currentUser = _currentUser!.copyWith(venue: updatedVenue);
+      return AuthResult.success(_currentUser!);
+    } on PostgrestException catch (e) {
+      _log('SUPABASE PostgrestException in updateVenue: message=${e.message}, code=${e.code}');
+      return const AuthResult.failure(AuthFailureType.serverError);
+    } on AuthException catch (e) {
+      _log('SUPABASE AuthException in updateVenue: message=${e.message}, code=${e.code}');
+      if (e is AuthRetryableFetchException) {
+        return const AuthResult.failure(AuthFailureType.networkError);
+      }
+      return const AuthResult.failure(AuthFailureType.serverError);
+    } catch (e, st) {
+      _log('SUPABASE Unknown Exception in updateVenue: $e\n$st');
       if (_isNetworkError(e)) {
         return const AuthResult.failure(AuthFailureType.networkError);
       }

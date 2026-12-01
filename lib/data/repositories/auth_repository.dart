@@ -34,5 +34,10 @@ abstract class AuthRepository {
     required String name,
     required String phoneNumber,
   });
+  Future<AuthResult<User>> updateVenue({
+    String? name,
+    String? address,
+    String? contactNumber,
+  });
   Future<User?> restoreSession();
 }

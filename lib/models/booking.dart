@@ -37,6 +37,8 @@ class Booking {
   final String? userPhone;
   final String? userEmail;
   final String venueName;
+  final String? venueAddress;
+  final String? venuePhone;
   final String? facilitiesText;
   final String? courtImageUrl;
   final String? fullDateText;
@@ -73,6 +75,8 @@ class Booking {
     this.userPhone,
     this.userEmail,
     required this.venueName,
+    this.venueAddress,
+    this.venuePhone,
     this.facilitiesText,
     this.courtImageUrl,
     this.fullDateText,
@@ -126,6 +130,8 @@ class Booking {
     String? userPhone,
     String? userEmail,
     String? venueName,
+    String? venueAddress,
+    String? venuePhone,
     String? facilitiesText,
     String? courtImageUrl,
     String? fullDateText,
@@ -160,6 +166,8 @@ class Booking {
       userPhone: userPhone ?? this.userPhone,
       userEmail: userEmail ?? this.userEmail,
       venueName: venueName ?? this.venueName,
+      venueAddress: venueAddress ?? this.venueAddress,
+      venuePhone: venuePhone ?? this.venuePhone,
       facilitiesText: facilitiesText ?? this.facilitiesText,
       courtImageUrl: courtImageUrl ?? this.courtImageUrl,
       fullDateText: fullDateText ?? this.fullDateText,

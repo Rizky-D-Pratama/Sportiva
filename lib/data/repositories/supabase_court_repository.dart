@@ -57,6 +57,7 @@ class SupabaseCourtRepository implements CourtRepository {
     final venueId = venueMap['id'] as String?;
     final venueName = venueMap['nama'] as String?;
     final venueLocation = venueMap['alamat'] as String?;
+    final venueContact = venueMap['nomor_kontak'] as String?;
 
     if (venueId == null || venueName == null) {
       throw const CourtServerException('Missing required venue fields from server');
@@ -66,6 +67,7 @@ class SupabaseCourtRepository implements CourtRepository {
       id: venueId,
       name: venueName,
       location: venueLocation ?? '',
+      contactNumber: venueContact,
     );
 
     final rating = (json['rating'] as num?)?.toDouble() ?? 0.0;
