@@ -159,6 +159,7 @@ class _AppCalendarState extends State<AppCalendar> {
     final cardBg = colors.surfaceCard;
     final borderColor = colors.borderDefault;
     final textPrimary = colors.textPrimary;
+    final textOnPrimary = colors.textOnPrimary;
     final textSecondary = colors.textSecondary;
     final primaryColor = theme.colorScheme.primary;
 
@@ -295,6 +296,8 @@ class _AppCalendarState extends State<AppCalendar> {
               Color textCol = textSecondary;
               FontWeight fontWeight = FontWeight.w400;
 
+              final isToday = _isSameDay(cellDate, today);
+
               if (widget.isRangeMode) {
                 final isStart = _rangeStart != null && _isSameDay(cellDate, _rangeStart!);
                 final isEnd = _rangeEnd != null && _isSameDay(cellDate, _rangeEnd!);
@@ -305,12 +308,15 @@ class _AppCalendarState extends State<AppCalendar> {
 
                 if (isStart || isEnd) {
                   cellBg = primaryColor;
-                  textCol = textPrimary;
+                  textCol = textOnPrimary;
                   fontWeight = FontWeight.w600;
                 } else if (isInRange) {
                   cellBg = colors.successBackground;
                   textCol = colors.successForeground;
                   fontWeight = FontWeight.w500;
+                } else if (isToday && isSelectable) {
+                  textCol = colors.brandPrimary;
+                  fontWeight = FontWeight.w600;
                 } else if (isSelectable) {
                   textCol = textPrimary;
                 } else {
@@ -322,7 +328,10 @@ class _AppCalendarState extends State<AppCalendar> {
 
                 if (isSelected) {
                   cellBg = primaryColor;
-                  textCol = textPrimary;
+                  textCol = colors.textOnPrimary;
+                  fontWeight = FontWeight.w600;
+                } else if (isToday && isSelectable) {
+                  textCol = colors.brandPrimary;
                   fontWeight = FontWeight.w600;
                 } else if (isSelectable) {
                   textCol = textPrimary;
