@@ -31,6 +31,9 @@ class SupabaseBookingRepository implements BookingRepository {
     final courtName = json['nama_lapangan'] as String? ?? '';
     final kategori = json['kategori'] as String? ?? '';
     final fasilitasRaw = json['fasilitas'];
+    final ratingRaw = json['rating'];
+    final rating = ratingRaw != null ? (ratingRaw as num).toInt() : null;
+
     List<String> fasilitas = [];
     if (fasilitasRaw is List) {
       fasilitas = fasilitasRaw.map((e) => e.toString()).toList();
@@ -149,6 +152,7 @@ class SupabaseBookingRepository implements BookingRepository {
       jadwalAwalTanggal: jadwalAwalTanggal,
       jadwalAwalJam: jadwalAwalJam,
       dijadwalUlangPada: dijadwalUlangPada,
+      rating: rating,
     );
   }
 
@@ -171,6 +175,46 @@ class SupabaseBookingRepository implements BookingRepository {
       if (e is BookingException) {
         rethrow;
       }
+      throw BookingServerException(null, e.toString());
+    }
+  }
+
+  @override
+  Future<void> submitRating({
+    required String bookingId,
+    required int rating,
+  }) async {
+    if (rating < 1 || rating > 5) {
+      throw const BookingInvalidInputException(
+        'Rating harus bernilai 1 sampai 5.',
+      );
+    }
+
+    try {
+      await Supabase.instance.client.rpc(
+        'submit_rating',
+        params: {
+          'p_booking_id': bookingId,
+          'p_nilai': rating,
+        },
+      );
+    } on PostgrestException catch (e) {
+      _log(
+        'SUPABASE PostgrestException in submitRating: '
+            'code=${e.code}, message=${e.message}',
+      );
+      throw BookingServerException(e.code, e.message);
+    } catch (e) {
+      _log('SUPABASE Exception in submitRating: $e');
+
+      if (isNetworkError(e)) {
+        throw const BookingNetworkException();
+      }
+
+      if (e is BookingException) {
+        rethrow;
+      }
+
       throw BookingServerException(null, e.toString());
     }
   }

@@ -1,3 +1,5 @@
+import '../widgets/app_info_notice.dart';
+import '../widgets/give_rating_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../config/app_config.dart';
@@ -9,17 +11,18 @@ import '../widgets/app_badge.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_chip.dart';
 import '../widgets/app_header.dart';
-import '../widgets/app_star_rating.dart';
 import 'booking_detail_screen.dart';
 import '../widgets/app_empty_state.dart';
 
 /// Screen for Riwayat Booking (Booking History)
 class BookingHistoryScreen extends StatefulWidget {
   final VoidCallback? onNavigateToCourts;
+  final VoidCallback? onRatingSubmitted;
 
   const BookingHistoryScreen({
     super.key,
     this.onNavigateToCourts,
+    this.onRatingSubmitted,
   });
 
   @override
@@ -59,6 +62,48 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _openRatingSheet(Booking booking) async {
+    final result = await showGiveRatingBottomSheet(
+      context: context,
+      booking: booking,
+      onRatingSubmitted: (rating) async {
+        await AppConfig.bookingRepository.submitRating(
+          bookingId: booking.id,
+          rating: rating,
+        );
+
+        if (!mounted) return;
+
+        setState(() {
+          final index = _bookings.indexWhere(
+                (item) => item.id == booking.id,
+          );
+
+          if (index != -1) {
+            _bookings[index] = _bookings[index].copyWith(
+              rating: rating,
+            );
+          }
+        });
+      },
+    );
+
+    if (result != true || !mounted) return;
+    widget.onRatingSubmitted?.call();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        behavior: SnackBarBehavior.floating,
+        content: AppInfoNotice(
+          message: 'Penilaian berhasil disimpan.',
+          variant: AppInfoNoticeVariant.success,
+        ),
+      ),
+    );
   }
 
   void _sortBookings() {
@@ -383,9 +428,7 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
               AppButton(
                 label: 'Beri penilaian',
                 variant: AppButtonVariant.secondary,
-                onPressed: () {
-                  // TODO: irisan penilaian
-                },
+                onPressed: () => _openRatingSheet(booking),
               ),
             ] else ...[
               // Selesai & Sudah dinilai
@@ -397,10 +440,10 @@ class _BookingHistoryScreenState extends State<BookingHistoryScreen> {
               ),
               const SizedBox(height: 12.0),
               Center(
-                child: AppStarRating(
-                  rating: booking.rating!,
-                  iconSize: 32.0,
-                  gap: 12.0,
+                child: AppButton(
+                  label: 'Edit Rating',
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => _openRatingSheet(booking),
                 ),
               ),
             ],

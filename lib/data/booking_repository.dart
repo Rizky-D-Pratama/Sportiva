@@ -100,6 +100,12 @@ abstract class BookingRepository {
   /// Fetches bookings for the current logged-in user using RPC `get_my_bookings`
   Future<List<Booking>> getMyBookings();
 
+  /// Submits or updates a rating for a completed booking using RPC `submit_rating`
+  Future<void> submitRating({
+    required String bookingId,
+    required int rating,
+  });
+
   /// Creates a booking on the server using RPC `create_booking`
   Future<Booking> createBooking({
     required Court court,

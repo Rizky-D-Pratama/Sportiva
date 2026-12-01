@@ -1,17 +1,20 @@
+
 import 'package:flutter/material.dart';
+import '../data/booking_repository.dart';
 import '../models/booking.dart';
 import '../theme/app_theme.dart';
 import 'app_bottom_sheet.dart';
 import 'app_button.dart';
+import 'app_info_notice.dart';
 import 'app_star_rating.dart';
 
-/// Opens the "Beri penilaian" bottom sheet for a finished booking.
-Future<void> showGiveRatingBottomSheet({
+/// Opens the rating bottom sheet for a finished booking.
+Future<bool?> showGiveRatingBottomSheet({
   required BuildContext context,
   required Booking booking,
-  required ValueChanged<int> onRatingSubmitted,
+  required Future<void> Function(int) onRatingSubmitted,
 }) {
-  return showAppBottomSheet(
+  return showAppBottomSheet<bool>(
     context: context,
     builder: (context) => GiveRatingBottomSheet(
       booking: booking,
@@ -20,10 +23,10 @@ Future<void> showGiveRatingBottomSheet({
   );
 }
 
-/// Content for "Beri penilaian" bottom sheet.
+/// Content for the rating bottom sheet.
 class GiveRatingBottomSheet extends StatefulWidget {
   final Booking booking;
-  final ValueChanged<int> onRatingSubmitted;
+  final Future<void> Function(int) onRatingSubmitted;
 
   const GiveRatingBottomSheet({
     super.key,
@@ -32,30 +35,65 @@ class GiveRatingBottomSheet extends StatefulWidget {
   });
 
   @override
-  State<GiveRatingBottomSheet> createState() => _GiveRatingBottomSheetState();
+  State<GiveRatingBottomSheet> createState() =>
+      _GiveRatingBottomSheetState();
 }
 
 class _GiveRatingBottomSheetState extends State<GiveRatingBottomSheet> {
-  int _selectedRating = 0;
+  late int _selectedRating;
+  bool _isSubmitting = false;
+  String? _errorMessage;
 
-  void _submitRating() {
-    if (_selectedRating <= 0) return;
-    // TODO: Nanti mengirim rating ke server/backend
-    widget.onRatingSubmitted(_selectedRating);
-    Navigator.pop(context);
+  @override
+  void initState() {
+    super.initState();
+    _selectedRating = widget.booking.rating ?? 0;
+  }
+
+  Future<void> _submitRating() async {
+    if (_selectedRating <= 0 || _isSubmitting) return;
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await widget.onRatingSubmitted(_selectedRating);
+
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSubmitting = false;
+        if (e is BookingNetworkException) {
+          _errorMessage =
+          'Koneksi terputus. Periksa jaringan internet Anda.';
+        } else if (e is BookingException &&
+            e.message != null &&
+            e.message!.isNotEmpty) {
+          _errorMessage = e.message;
+        } else {
+          _errorMessage =
+          'Gagal menyimpan penilaian. Silakan coba lagi.';
+        }
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
+    final isEditing = widget.booking.rating != null;
 
     return AppBottomSheet(
-      title: 'Beri penilaian',
+      title: isEditing ? 'Edit penilaian' : 'Beri penilaian',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Konteks booking
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -77,7 +115,6 @@ class _GiveRatingBottomSheetState extends State<GiveRatingBottomSheet> {
           ),
           const SizedBox(height: 24.0),
 
-          // Area pilihan bintang
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -92,9 +129,12 @@ class _GiveRatingBottomSheetState extends State<GiveRatingBottomSheet> {
               Center(
                 child: AppStarRating(
                   rating: _selectedRating,
-                  onChanged: (val) {
+                  onChanged: _isSubmitting
+                      ? null
+                      : (val) {
                     setState(() {
                       _selectedRating = val;
+                      _errorMessage = null;
                     });
                   },
                   iconSize: 32.0,
@@ -111,12 +151,26 @@ class _GiveRatingBottomSheetState extends State<GiveRatingBottomSheet> {
               ),
             ],
           ),
+
+          if (_errorMessage != null) ...[
+            const SizedBox(height: 16.0),
+            AppInfoNotice(
+              message: _errorMessage!,
+              variant: AppInfoNoticeVariant.danger,
+            ),
+          ],
+
           const SizedBox(height: 24.0),
 
-          // Tombol Kirim penilaian
           AppButton(
-            label: 'Kirim penilaian',
-            onPressed: _selectedRating > 0 ? _submitRating : null,
+            label: _isSubmitting
+                ? 'Menyimpan...'
+                : isEditing
+                ? 'Simpan perubahan'
+                : 'Kirim penilaian',
+            onPressed: _selectedRating > 0 && !_isSubmitting
+                ? _submitRating
+                : null,
           ),
         ],
       ),

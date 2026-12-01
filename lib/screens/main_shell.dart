@@ -28,8 +28,15 @@ class MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   final GlobalKey<OrderScreenState> _orderScreenKey = GlobalKey<OrderScreenState>();
   final GlobalKey<CourtScreenState> _courtScreenKey = GlobalKey<CourtScreenState>();
+  final GlobalKey<HomeScreenState> _homeScreenKey =
+  GlobalKey<HomeScreenState>();
 
   late final List<Widget> _pages;
+
+  void _refreshCourtRatings() {
+    _homeScreenKey.currentState?.refreshPopularCourts();
+    _courtScreenKey.currentState?.refreshCourts();
+  }
 
   void _openCourtSearch() {
     selectTab(1);
@@ -50,10 +57,12 @@ class MainShellState extends State<MainShell> {
     MainShell.tabRequest.addListener(_handleTabRequest);
     _pages = [
       HomeScreen(
+        key: _homeScreenKey,
         repository: widget.repository,
         onNavigateTab: _onTabTapped,
         onSearchTap: _openCourtSearch,
         onNavigateCategory: _openCourtCategory,
+        onRatingSubmitted: _refreshCourtRatings,
       ),
       CourtScreen(
         key: _courtScreenKey,

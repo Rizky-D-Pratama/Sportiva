@@ -19,6 +19,7 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigateTab;
   final ValueChanged<String>? onNavigateCategory;
   final VoidCallback? onSearchTap;
+  final VoidCallback? onRatingSubmitted;
 
   const HomeScreen({
     super.key,
@@ -26,17 +27,23 @@ class HomeScreen extends StatefulWidget {
     this.onNavigateTab,
     this.onNavigateCategory,
     this.onSearchTap,
+    this.onRatingSubmitted,
   });
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeScreen> createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class HomeScreenState extends State<HomeScreen> {
   late Future<List<Court>> _popularCourtsFuture;
   late Future<String> _userNameFuture;
   late Future<String> _greetingFuture;
 
+  void refreshPopularCourts() {
+    setState(() {
+      _popularCourtsFuture = widget.repository.getPopularCourts();
+    });
+  }
   @override
   void initState() {
     super.initState();
@@ -245,7 +252,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (context) =>
-                                const BookingHistoryScreen(),
+                                BookingHistoryScreen(
+                                  onRatingSubmitted: widget.onRatingSubmitted,
+                                ),
                           ),
                         );
                       },

@@ -50,6 +50,12 @@ class CourtScreenState extends State<CourtScreen> {
     _courtsFuture = widget.repository.getAllCourts();
   }
 
+  void refreshCourts() {
+    setState(() {
+      _loadCourts();
+    });
+  }
+
   void _onCategoryTapped(String category) {
     setState(() {
       if (_selectedCategory?.toLowerCase() == category.toLowerCase()) {
