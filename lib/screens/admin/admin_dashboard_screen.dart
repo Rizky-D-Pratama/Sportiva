@@ -21,6 +21,7 @@ import 'admin_bookings_screen.dart';
 import 'admin_court_form_screen.dart';
 import 'admin_reschedule_booking_screen.dart';
 import 'admin_schedule_screen.dart';
+import 'admin_court_schedule_screen.dart';
 
 /// Admin Dashboard Screen displaying greeting header, summary stat cards,
 /// weekly booking chart, quick actions, and recent bookings.
@@ -293,7 +294,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               ),
               const SizedBox(height: 8.0),
-              Row(
+              Wrap(
+                spacing: 8.0,
+                runSpacing: 8.0,
                 children: [
                   // Pill "+ Lapangan"
                   Material(
@@ -308,7 +311,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8.0),
 
                   // Pill "Atur jadwal"
                   Material(
@@ -325,6 +327,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       borderRadius: BorderRadius.circular(AppTheme.borderRadiusPill),
                       child: const AppBadge(
                         label: 'Atur jadwal',
+                        variant: AppBadgeVariant.success,
+                      ),
+                    ),
+                  ),
+
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const AdminCourtScheduleScreen(),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadiusPill),
+                      child: const AppBadge(
+                        label: 'Lihat Jadwal',
                         variant: AppBadgeVariant.success,
                       ),
                     ),
