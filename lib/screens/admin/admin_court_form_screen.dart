@@ -597,7 +597,7 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
                     if (_isEditMode) ...[
                       AppInfoNotice(
                         message:
-                            'Mengedit $_initialName • ${widget.court?.venue.name ?? 'Sportiva Center'}',
+                            'Mengedit $_initialName • ${AppConfig.authRepository.currentUser?.venue?.name ?? widget.court?.venue.name ?? 'Sportiva Center'}',
                         iconPath: AppIcons.circleCheck,
                       ),
                       const SizedBox(height: AppTheme.paddingLarge),

@@ -9,6 +9,7 @@ import '../../widgets/profile_content.dart';
 import '../../widgets/theme_select_bottom_sheet.dart';
 import '../account_screen.dart';
 import '../notification_screen.dart';
+import 'admin_venue_screen.dart';
 
 /// Admin Profile screen tab for Admin shell
 class AdminProfileScreen extends StatelessWidget {
@@ -55,6 +56,20 @@ class AdminProfileScreen extends StatelessWidget {
               MaterialPageRoute(
                 builder: (context) => AccountScreen(
                   user: adminUser,
+                  authRepository: authRepository,
+                ),
+              ),
+            );
+          },
+        ),
+        ProfileMenuTileItem(
+          iconPath: AppIcons.building,
+          label: 'Kelola Venue',
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => AdminVenueScreen(
                   authRepository: authRepository,
                 ),
               ),

@@ -13,6 +13,7 @@ import '../widgets/app_image.dart';
 import '../widgets/app_info_notice.dart';
 import 'booking_summary_screen.dart';
 import '../widgets/time_select_bottom_sheet.dart';
+import '../widgets/venue_contact_row.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_badge.dart';
@@ -341,6 +342,13 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                         ),
                       ],
                     ),
+                    if (widget.court.venue.contactNumber != null &&
+                        widget.court.venue.contactNumber!.isNotEmpty) ...[
+                      const SizedBox(height: 6.0),
+                      VenueContactRow(
+                        phoneNumber: widget.court.venue.contactNumber!,
+                      ),
+                    ],
                     const SizedBox(height: 10.0),
 
                     // Facility Badges

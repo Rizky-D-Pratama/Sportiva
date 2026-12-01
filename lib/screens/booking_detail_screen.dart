@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../constants/app_icons.dart';
 import '../models/booking.dart';
 import '../theme/app_theme.dart';
@@ -10,6 +11,7 @@ import '../widgets/app_image.dart';
 import '../widgets/app_info_notice.dart';
 import '../widgets/app_info_row.dart';
 import '../widgets/app_sticky_bottom_bar.dart';
+import '../widgets/venue_contact_row.dart';
 import 'booking_ticket_screen.dart';
 
 /// Read-only Booking Detail Screen
@@ -176,7 +178,7 @@ class BookingDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16.0),
 
-                    // 2. Lapangan Info Card
+                    // 2. Lapangan & Venue Info Card
                     Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
@@ -191,57 +193,118 @@ class BookingDetailScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      padding: const EdgeInsets.all(12.0),
-                      child: Row(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16.0),
-                            child: SizedBox(
-                              width: 76.0,
-                              height: 80.0,
-                              child: AppImage(
-                                imagePath: courtImage,
-                                fit: BoxFit.cover,
+                          // Nama Venue (Diatas Foto)
+                          Text(
+                            booking.venueName,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: colors.textPrimary,
+                              fontSize: 15.0,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 10.0),
+
+                          // Foto + Detail Lapangan
+                          Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(16.0),
+                                child: SizedBox(
+                                  width: 76.0,
+                                  height: 80.0,
+                                  child: AppImage(
+                                    imagePath: courtImage,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 12.0),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      booking.courtName,
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        color: colors.textPrimary,
+                                        fontSize: 14.0,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4.0),
+                                    Text(
+                                      facilitiesText,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: colors.textSecondary,
+                                        fontSize: 10.0,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4.0),
+                                    Text(
+                                      '${Booking.formatPrice(booking.pricePerHour)}/jam',
+                                      style: theme.textTheme.bodyMedium?.copyWith(
+                                        color: colors.textPrimary,
+                                        fontSize: 12.0,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 12.0),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  booking.courtName,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    color: colors.textPrimary,
-                                    fontSize: 14.0,
-                                    fontWeight: FontWeight.w600,
+
+                          // Alamat dan Kontak Venue (Dibawah Foto)
+                          if (!isAdminView &&
+                              ((booking.venueAddress != null && booking.venueAddress!.isNotEmpty) ||
+                               (booking.venuePhone != null && booking.venuePhone!.isNotEmpty))) ...[
+                            const SizedBox(height: 12.0),
+                            Divider(color: colors.borderDefault, height: 1.0),
+                            const SizedBox(height: 12.0),
+                            if (booking.venueAddress != null &&
+                                booking.venueAddress!.isNotEmpty) ...[
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SvgPicture.asset(
+                                    AppIcons.mapPin,
+                                    width: AppTheme.iconSizeSmall + 2.0,
+                                    height: AppTheme.iconSizeSmall + 2.0,
+                                    colorFilter: ColorFilter.mode(
+                                      colors.textSecondary,
+                                      BlendMode.srcIn,
+                                    ),
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 4.0),
-                                Text(
-                                  facilitiesText,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: colors.textSecondary,
-                                    fontSize: 10.0,
+                                  const SizedBox(width: 6.0),
+                                  Expanded(
+                                    child: Text(
+                                      booking.venueAddress!,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 4.0),
-                                Text(
-                                  '${Booking.formatPrice(booking.pricePerHour)}/jam',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: colors.textPrimary,
-                                    fontSize: 12.0,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                                ],
+                              ),
+                            ],
+                            if (booking.venuePhone != null &&
+                                booking.venuePhone!.isNotEmpty) ...[
+                              if (booking.venueAddress != null &&
+                                  booking.venueAddress!.isNotEmpty)
+                                const SizedBox(height: 6.0),
+                              VenueContactRow(
+                                phoneNumber: booking.venuePhone!,
+                              ),
+                            ],
+                          ],
                         ],
                       ),
                     ),
