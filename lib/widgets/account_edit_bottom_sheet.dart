@@ -10,6 +10,8 @@ class AccountEditBottomSheet extends StatefulWidget {
   final String initialValue;
   final String hintText;
   final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
+  final int? maxLines;
 
   const AccountEditBottomSheet({
     super.key,
@@ -17,6 +19,8 @@ class AccountEditBottomSheet extends StatefulWidget {
     required this.initialValue,
     required this.hintText,
     this.keyboardType,
+    this.validator,
+    this.maxLines = 1,
   });
 
   @override
@@ -27,6 +31,7 @@ class AccountEditBottomSheet extends StatefulWidget {
 class _AccountEditBottomSheetState
     extends State<AccountEditBottomSheet> {
   late final TextEditingController _controller;
+  String? _errorText;
 
   @override
   void initState() {
@@ -41,7 +46,17 @@ class _AccountEditBottomSheetState
   }
 
   void _save() {
-    Navigator.of(context).pop(_controller.text.trim());
+    final value = _controller.text;
+    if (widget.validator != null) {
+      final err = widget.validator!(value);
+      if (err != null) {
+        setState(() {
+          _errorText = err;
+        });
+        return;
+      }
+    }
+    Navigator.of(context).pop(value.trim());
   }
 
   @override
@@ -56,7 +71,14 @@ class _AccountEditBottomSheetState
             controller: _controller,
             hintText: widget.hintText,
             keyboardType: widget.keyboardType,
-            textInputAction: TextInputAction.done,
+            maxLines: widget.maxLines,
+            errorText: _errorText,
+            onChanged: (_) {
+              if (_errorText != null) {
+                setState(() => _errorText = null);
+              }
+            },
+            textInputAction: widget.maxLines == 1 ? TextInputAction.done : TextInputAction.newline,
             textCapitalization: TextCapitalization.none,
           ),
           const SizedBox(height: AppTheme.paddingXLarge),

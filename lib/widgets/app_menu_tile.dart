@@ -11,6 +11,7 @@ class AppMenuTile extends StatelessWidget {
   final FontWeight? valueFontWeight;
   final bool isDanger;
   final bool showChevron;
+  final int maxLabelLines;
   final VoidCallback onTap;
 
   const AppMenuTile({
@@ -21,6 +22,7 @@ class AppMenuTile extends StatelessWidget {
     this.valueFontWeight,
     this.isDanger = false,
     this.showChevron = true,
+    this.maxLabelLines = 1,
     required this.onTap,
   });
 
@@ -76,7 +78,7 @@ class AppMenuTile extends StatelessWidget {
                             color: foregroundColor,
                             fontWeight: valueFontWeight ?? FontWeight.w500,
                           ),
-                          maxLines: 1,
+                          maxLines: maxLabelLines,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -87,7 +89,7 @@ class AppMenuTile extends StatelessWidget {
                         color: foregroundColor,
                         fontWeight: valueFontWeight ?? FontWeight.w400,
                       ),
-                      maxLines: 1,
+                      maxLines: maxLabelLines,
                       overflow: TextOverflow.ellipsis,
                     ),
             ),
