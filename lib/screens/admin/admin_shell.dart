@@ -67,9 +67,9 @@ class _AdminShellState extends State<AdminShell> {
             ),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
+          child: NavRow(
+            currentIndex: _currentIndex,
+            items: [
               NavItem(
                 iconPath: AppIcons.layoutDashboard,
                 label: 'Dashboard',
