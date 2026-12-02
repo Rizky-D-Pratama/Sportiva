@@ -519,6 +519,53 @@ class SupabaseBookingRepository implements BookingRepository {
     }
   }
 
+  @override
+  Future<AdminCancelOutcome> adminCancelBooking(String bookingId) async {
+    try {
+      final response = await Supabase.instance.client.rpc(
+        'admin_cancel_booking',
+        params: {'p_booking_id': bookingId},
+      );
+      _log('SUPABASE adminCancelBooking response: $response');
+      final outcome = switch (response) {
+        'dibatalkan' => AdminCancelOutcome.dibatalkan,
+        'dibatalkan_perlu_refund' => AdminCancelOutcome.dibatalkanPerluRefund,
+        'sudah_tidak_aktif' => AdminCancelOutcome.sudahTidakAktif,
+        _ => throw BookingServerException(null, 'Unknown response: $response'),
+      };
+      if (outcome == AdminCancelOutcome.dibatalkan ||
+          outcome == AdminCancelOutcome.dibatalkanPerluRefund) {
+        unawaited(_cancelPaymentTransaction(bookingId));
+      }
+      return outcome;
+    } on PostgrestException catch (e) {
+      _log('SUPABASE PostgrestException in adminCancelBooking: code=${e.code}, message=${e.message}');
+      final code = e.code;
+      if (code == 'BK007') {
+        throw BookingUnauthorizedException(e.message);
+      }
+      if (code == 'BK008') {
+        throw BookingNotFoundException(e.message);
+      }
+      if (code == 'BK009') {
+        throw BookingNotCancellableException(e.message);
+      }
+      if (code == 'BK010') {
+        throw BookingNotAdminException(e.message);
+      }
+      throw BookingServerException(code, e.message);
+    } catch (e) {
+      _log('SUPABASE Exception in adminCancelBooking: $e');
+      if (isNetworkError(e)) {
+        throw const BookingNetworkException();
+      }
+      if (e is BookingException) {
+        rethrow;
+      }
+      throw BookingServerException(null, e.toString());
+    }
+  }
+
   /// Helper to invoke Edge Function `cancel-payment-transaction` in a best-effort manner.
   /// All errors are swallowed internally and never rethrown or propagated.
   Future<void> _cancelPaymentTransaction(String bookingId) async {

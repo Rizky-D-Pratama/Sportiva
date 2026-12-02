@@ -6,6 +6,7 @@ import '../../data/court_repository.dart';
 import '../../models/booking.dart';
 import '../../models/court.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/admin_booking_cancel_helper.dart';
 import '../../utils/date_format_helper.dart';
 import '../../widgets/admin_booking_card.dart';
 import '../../widgets/app_bottom_sheet.dart';
@@ -17,7 +18,7 @@ import '../../widgets/dropdown_chip.dart';
 import '../../widgets/app_search_bar.dart';
 import '../../widgets/sheet_action_buttons.dart';
 import '../booking_detail_screen.dart';
-import 'admin_reschedule_booking_screen.dart';
+import 'admin_manage_booking_screen.dart';
 
 /// Admin Screen for Booking Management (Manajemen Booking)
 class AdminBookingsScreen extends StatefulWidget {
@@ -48,6 +49,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
   List<Court> _adminCourts = [];
   bool _isLoading = true;
   String? _errorMessage;
+  final Set<String> _busyBookingIds = {};
 
   @override
   void initState() {
@@ -339,27 +341,80 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
     );
   }
 
+  Future<void> _handleCancelBooking(Booking booking) async {
+    if (_busyBookingIds.contains(booking.id)) return;
+    setState(() {
+      _busyBookingIds.add(booking.id);
+    });
+
+    try {
+      final outcome =
+          await AdminBookingCancelHelper.confirmAndCancel(context, booking);
+      if (outcome != null && mounted) {
+        await _fetchBookings();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            behavior: SnackBarBehavior.floating,
+            content: AppInfoNotice(
+              message:
+                  AdminBookingCancelHelper.getOutcomeSnackbarMessage(outcome),
+              variant: AppInfoNoticeVariant.success,
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyBookingIds.remove(booking.id);
+        });
+      }
+    }
+  }
+
   Future<void> _openRescheduleScreen(Booking booking) async {
-    final result = await Navigator.push<bool>(
+    final result = await Navigator.push<AdminManageResult>(
       context,
       MaterialPageRoute(
         builder: (context) => AdminRescheduleBookingScreen(booking: booking),
       ),
     );
 
-    if (result == true && mounted) {
-      _fetchBookings();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          behavior: SnackBarBehavior.floating,
-          content: AppInfoNotice(
-            message: 'Jadwal pemesanan diubah.',
-            variant: AppInfoNoticeVariant.success,
+    if (result == null || !mounted) return;
+
+    switch (result) {
+      case AdminManageRescheduled():
+        await _fetchBookings();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            behavior: SnackBarBehavior.floating,
+            content: AppInfoNotice(
+              message: 'Jadwal pemesanan diubah.',
+              variant: AppInfoNoticeVariant.success,
+            ),
           ),
-        ),
-      );
+        );
+      case AdminManageCancelled(:final outcome):
+        await _fetchBookings();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            behavior: SnackBarBehavior.floating,
+            content: AppInfoNotice(
+              message:
+                  AdminBookingCancelHelper.getOutcomeSnackbarMessage(outcome),
+              variant: AppInfoNoticeVariant.success,
+            ),
+          ),
+        );
     }
   }
 
@@ -517,9 +572,7 @@ class _AdminBookingsScreenState extends State<AdminBookingsScreen> {
                               );
                             },
                             onCancel: booking.status == BookingStatus.belumBayar
-                                ? () {
-                                    // Batalkan on Belum bayar does nothing
-                                  }
+                                ? () => _handleCancelBooking(booking)
                                 : null,
                             onReschedule: booking.status == BookingStatus.sudahBayar
                                 ? () => _openRescheduleScreen(booking)

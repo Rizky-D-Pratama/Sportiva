@@ -95,6 +95,13 @@ class BookingDateOutOfRangeException extends BookingException {
   const BookingDateOutOfRangeException([super.message]);
 }
 
+/// Outcome of admin cancellation
+enum AdminCancelOutcome {
+  dibatalkan,
+  dibatalkanPerluRefund,
+  sudahTidakAktif,
+}
+
 /// Interface for Booking repository operations
 abstract class BookingRepository {
   /// Fetches bookings for the current logged-in user using RPC `get_my_bookings`
@@ -127,6 +134,9 @@ abstract class BookingRepository {
 
   /// Cancels a booking using RPC `cancel_booking`
   Future<void> cancelBooking(String bookingId);
+
+  /// Cancels a booking for admin using RPC `admin_cancel_booking`
+  Future<AdminCancelOutcome> adminCancelBooking(String bookingId);
 
   /// Fetches bookings for admin management using RPC `get_admin_bookings`
   Future<List<Booking>> getAdminBookings({

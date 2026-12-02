@@ -7,19 +7,19 @@ import '../../data/mock_data.dart';
 import '../../models/admin_dashboard_data.dart';
 import '../../models/booking.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/admin_booking_cancel_helper.dart';
 import '../../utils/date_format_helper.dart';
 import '../../widgets/admin_booking_card.dart';
 import '../../widgets/admin_stat_card.dart';
 import '../../widgets/app_badge.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/app_info_notice.dart';
-import '../../widgets/app_modal.dart';
 import '../../widgets/app_notification_bell.dart';
 import '../../widgets/weekly_bar_chart_card.dart';
 import '../booking_detail_screen.dart';
 import 'admin_bookings_screen.dart';
 import 'admin_court_form_screen.dart';
-import 'admin_reschedule_booking_screen.dart';
+import 'admin_manage_booking_screen.dart';
 import 'admin_schedule_screen.dart';
 import 'admin_court_schedule_screen.dart';
 
@@ -36,6 +36,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   AdminDashboardData? _dashboardData;
   bool _isLoading = true;
   String? _errorMessage;
+  final Set<String> _busyBookingIds = {};
 
   @override
   void initState() {
@@ -77,44 +78,80 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
-  void _showCancelConfirmationModal(Booking booking) {
-    AppModal.show(
-      context: context,
-      iconPath: AppIcons.circleAlert,
-      iconColor: context.appColors.dangerForeground,
-      title: 'Batalkan Pemesanan?',
-      message: 'Pemesanan pelanggan akan dibatalkan. Anda tidak dapat mengembalikannya.',
-      primaryButtonLabel: 'Ya, Batalkan',
-      onPrimaryPressed: () {
-        Navigator.pop(context);
-        // Tombol tetap tidak melakukan apa-apa (di luar lingkup 4a)
-      },
-      secondaryButtonLabel: 'Kembali',
-      onSecondaryPressed: () => Navigator.pop(context),
-    );
+  Future<void> _handleCancelBooking(Booking booking) async {
+    if (_busyBookingIds.contains(booking.id)) return;
+    setState(() {
+      _busyBookingIds.add(booking.id);
+    });
+
+    try {
+      final outcome =
+          await AdminBookingCancelHelper.confirmAndCancel(context, booking);
+      if (outcome != null && mounted) {
+        await _fetchDashboard();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            behavior: SnackBarBehavior.floating,
+            content: AppInfoNotice(
+              message:
+                  AdminBookingCancelHelper.getOutcomeSnackbarMessage(outcome),
+              variant: AppInfoNoticeVariant.success,
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busyBookingIds.remove(booking.id);
+        });
+      }
+    }
   }
 
   Future<void> _openRescheduleScreen(Booking booking) async {
-    final result = await Navigator.push<bool>(
+    final result = await Navigator.push<AdminManageResult>(
       context,
       MaterialPageRoute(
         builder: (context) => AdminRescheduleBookingScreen(booking: booking),
       ),
     );
 
-    if (result == true && mounted) {
-      _fetchDashboard();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          behavior: SnackBarBehavior.floating,
-          content: AppInfoNotice(
-            message: 'Jadwal pemesanan diubah.',
-            variant: AppInfoNoticeVariant.success,
+    if (result == null || !mounted) return;
+
+    switch (result) {
+      case AdminManageRescheduled():
+        await _fetchDashboard();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            behavior: SnackBarBehavior.floating,
+            content: AppInfoNotice(
+              message: 'Jadwal pemesanan diubah.',
+              variant: AppInfoNoticeVariant.success,
+            ),
           ),
-        ),
-      );
+        );
+      case AdminManageCancelled(:final outcome):
+        await _fetchDashboard();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            behavior: SnackBarBehavior.floating,
+            content: AppInfoNotice(
+              message:
+                  AdminBookingCancelHelper.getOutcomeSnackbarMessage(outcome),
+              variant: AppInfoNoticeVariant.success,
+            ),
+          ),
+        );
     }
   }
 
@@ -421,7 +458,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           );
                         },
                         onCancel: booking.status == BookingStatus.belumBayar
-                            ? () => _showCancelConfirmationModal(booking)
+                            ? () => _handleCancelBooking(booking)
                             : null,
                         onReschedule: booking.status == BookingStatus.sudahBayar
                             ? () => _openRescheduleScreen(booking)

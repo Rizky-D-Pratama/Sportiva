@@ -7,6 +7,7 @@ import '../../models/booking.dart';
 import '../../models/reschedule_option.dart';
 import '../../models/unavailable_time_slot.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/admin_booking_cancel_helper.dart';
 import '../../utils/booking_error_handler.dart';
 import '../../utils/date_format_helper.dart';
 import '../../widgets/app_button.dart';
@@ -18,6 +19,20 @@ import '../../widgets/app_info_row.dart';
 import '../../widgets/app_modal.dart';
 import '../../widgets/app_sticky_bottom_bar.dart';
 import '../../widgets/time_select_bottom_sheet.dart';
+
+/// Result type returned when popping AdminRescheduleBookingScreen
+sealed class AdminManageResult {
+  const AdminManageResult();
+}
+
+class AdminManageRescheduled extends AdminManageResult {
+  const AdminManageRescheduled();
+}
+
+class AdminManageCancelled extends AdminManageResult {
+  final AdminCancelOutcome outcome;
+  const AdminManageCancelled(this.outcome);
+}
 
 /// Screen for Admin to reschedule a paid booking ("Ubah Jadwal")
 class AdminRescheduleBookingScreen extends StatefulWidget {
@@ -211,7 +226,7 @@ class _AdminRescheduleBookingScreenState
       );
 
       if (!mounted) return;
-      Navigator.pop(context, true);
+      Navigator.pop(context, const AdminManageRescheduled());
     } on BookingUnavailableException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -251,7 +266,7 @@ class _AdminRescheduleBookingScreenState
         _isSubmitting = false;
       });
       _showSnackBarNotice('Booking ini tidak dapat dijadwal ulang.');
-      Navigator.pop(context, true);
+      Navigator.pop(context, const AdminManageRescheduled());
     } on BookingNotFoundException {
       if (!mounted) return;
       setState(() {
@@ -270,6 +285,15 @@ class _AdminRescheduleBookingScreenState
         _isSubmitting = false;
       });
       await BookingErrorHandler.showErrorDialog(context, e);
+    }
+  }
+
+  Future<void> _handleCancelBooking() async {
+    if (_isSubmitting) return;
+    final outcome =
+        await AdminBookingCancelHelper.confirmAndCancel(context, widget.booking);
+    if (outcome != null && mounted) {
+      Navigator.pop(context, AdminManageCancelled(outcome));
     }
   }
 
@@ -450,6 +474,14 @@ class _AdminRescheduleBookingScreenState
                         ),
                       ),
                     ],
+                    const SizedBox(height: 16.0),
+
+                    // 5. Tombol Batalkan Pemesanan (gaya danger)
+                    AppButton(
+                      label: 'Batalkan Pemesanan',
+                      variant: AppButtonVariant.danger,
+                      onPressed: _isSubmitting ? null : _handleCancelBooking,
+                    ),
                     const SizedBox(height: 24.0),
                   ],
                 ),

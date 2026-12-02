@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_theme.dart';
 
-enum AppButtonVariant { primary, secondary }
+enum AppButtonVariant { primary, secondary, danger }
 
 class AppButton extends StatelessWidget {
   final String label;
@@ -26,9 +26,18 @@ class AppButton extends StatelessWidget {
     final theme = Theme.of(context);
     final enabled = onPressed != null;
     final isPrimary = variant == AppButtonVariant.primary;
+    final isDanger = variant == AppButtonVariant.danger;
 
-    final Color bg = isPrimary ? colors.brandPrimary : colors.surfaceControl;
-    final Color fg = isPrimary ? colors.textOnPrimary : colors.textPrimary;
+    final Color bg = isPrimary
+        ? colors.brandPrimary
+        : isDanger
+            ? colors.dangerBackground
+            : colors.surfaceControl;
+    final Color fg = isPrimary
+        ? colors.textOnPrimary
+        : isDanger
+            ? colors.dangerForeground
+            : colors.textPrimary;
     final Color shownFg = enabled ? fg : colors.neutralForeground;
 
     return FilledButton(
@@ -39,9 +48,11 @@ class AppButton extends StatelessWidget {
         foregroundColor: fg,
         disabledBackgroundColor: colors.neutralBackground,
         disabledForegroundColor: colors.neutralForeground,
-        side: (!isPrimary && enabled)
-            ? BorderSide(color: colors.borderDefault)
-            : BorderSide.none,
+        side: (isDanger && enabled)
+            ? BorderSide(color: colors.dangerForeground)
+            : (!isPrimary && enabled)
+                ? BorderSide(color: colors.borderDefault)
+                : BorderSide.none,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.borderRadiusSmall),
         ),

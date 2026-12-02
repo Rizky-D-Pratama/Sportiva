@@ -5,11 +5,21 @@ import 'payment_error_handler.dart';
 
 /// Helper to display booking cancellation error modal dialogs matching Sportiva design system
 class BookingErrorHandler {
-  static Future<void> showErrorDialog(BuildContext context, Object exception) {
+  static Future<void> showErrorDialog(
+    BuildContext context,
+    Object exception, {
+    bool isAdmin = false,
+  }) {
     final (title, message) = switch (exception) {
+      BookingNotAdminException() => (
+          'Akses Ditolak',
+          'Akun ini tidak memiliki akses admin.',
+        ),
       BookingNotCancellableException() => (
           'Pesanan Tidak Dapat Dibatalkan',
-          'Pesanan ini sudah dibayar sehingga tidak dapat dibatalkan.',
+          isAdmin
+              ? 'Pemesanan ini tidak dapat dibatalkan.'
+              : 'Pesanan ini sudah dibayar sehingga tidak dapat dibatalkan.',
         ),
       BookingNotFoundException(:final message) => (
           PaymentErrorHandler.serverErrorTitle,

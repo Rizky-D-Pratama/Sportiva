@@ -180,7 +180,7 @@ class AdminBookingCard extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
                         child: Text(
-                          'Ubah Jadwal',
+                          'Kelola',
                           style: theme.textTheme.labelLarge?.copyWith(
                             fontSize: 11.0,
                             fontWeight: FontWeight.w600,
