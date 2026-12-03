@@ -5,7 +5,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../config/app_config.dart';
 import '../../constants/app_constants.dart';
 import '../../constants/app_icons.dart';
-import '../../constants/app_images.dart';
 import '../../data/court_repository.dart';
 import '../../models/court.dart';
 import '../../models/photo_crop.dart';
@@ -85,6 +84,7 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
   String? _priceError;
   String? _descriptionError;
   String? _facilityError;
+  String? _photoError;
 
   bool _isSubmitting = false;
 
@@ -154,7 +154,6 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
 
     return _pendingPhoto != null ||
         _nameController.text.trim() != _initialName.trim() ||
-      _nameController.text.trim() != _initialName.trim() ||
         _selectedCategory != _initialCategory ||
         priceInt != initialPriceInt ||
         _descriptionController.text.trim() != _initialDescription.trim() ||
@@ -201,6 +200,7 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
     String? priceErr;
     String? descriptionErr;
     String? facilityErr;
+    String? photoErr;
 
     if (nameTrimmed.isEmpty) {
       nameErr = 'Nama lapangan wajib diisi.';
@@ -222,17 +222,23 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
       facilityErr = 'Tambahkan minimal 1 fasilitas.';
     }
 
+    if (!_isEditMode && _pendingPhoto == null) {
+      photoErr = 'Foto lapangan wajib diunggah.';
+    }
+
     if (nameErr != null ||
         categoryErr != null ||
         priceErr != null ||
         descriptionErr != null ||
-        facilityErr != null) {
+        facilityErr != null ||
+        photoErr != null) {
       setState(() {
         _nameError = nameErr;
         _categoryError = categoryErr;
         _priceError = priceErr;
         _descriptionError = descriptionErr;
         _facilityError = facilityErr;
+        _photoError = photoErr;
       });
       return;
     }
@@ -241,9 +247,7 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
       _isSubmitting = true;
     });
 
-    final effectiveImageUrl = (_imageUrl != null && _imageUrl!.isNotEmpty)
-        ? _imageUrl!
-        : AppImages.soccer;
+    final effectiveImageUrl = _imageUrl ?? '';
 
     try {
       String savedCourtId;
@@ -892,6 +896,17 @@ class _AdminCourtFormScreenState extends State<AdminCourtFormScreen> {
                                   ),
                                 ],
                               ),
+                            ),
+                          ),
+                        ],
+                        if (_photoError != null &&
+                            _photoError!.isNotEmpty) ...[
+                          const SizedBox(height: 4.0),
+                          Text(
+                            _photoError!,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.dangerForeground,
+                              fontSize: 10.0,
                             ),
                           ),
                         ],
